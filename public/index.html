@@ -78,6 +78,8 @@
     .settings .ico.off { opacity: .55; }
     .settings .ico.off::after { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; border-top: 2px solid var(--remove); transform: rotate(-45deg); pointer-events: none; }
     .settings .sep { margin: 0 6px; }
+    #search { display: block; width: 100%; margin: 0 0 12px; padding: 8px 12px; font: inherit; font-size: .95rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+    .code { font-weight: 500; font-size: .8rem; color: var(--muted); margin-left: 6px; white-space: nowrap; }
     .msg { text-align: center; color: var(--muted); padding: 24px 0; }
   </style>
 </head>
@@ -88,6 +90,7 @@
       <div id="meta">Loading live data…</div>
       <button id="refresh" type="button">Refresh</button>
     </div>
+    <input id="search" type="search" placeholder="Search station…" autocomplete="off" aria-label="Search station">
     <ul id="stations" aria-live="polite"></ul>
     <div class="settings" id="settings"></div>
   </main>
@@ -168,8 +171,12 @@
     })[char]);
 
     // Manual station: always on top, no bike count, no rules, can be claimed/released
-    const REMISE = { id: 'remise', name: 'Remise', bikes: NaN, action: null, pinned: true };
-    let rowsCache = [REMISE];
+    const PINNED = [
+      { id: 'remise',   name: 'Remise',                    icon: '🚆 🔋', order: 0, bikes: NaN, action: null, pinned: true },
+      { id: 'akkus',    name: 'Akkus sammeln',             icon: '🔋',    order: 1, bikes: NaN, action: null, pinned: true },
+      { id: 'einzelne', name: 'Einzelne Räder einsammeln', icon: '🚲',    order: 2, bikes: NaN, action: null, pinned: true }
+    ];
+    let rowsCache = [...PINNED];
     let claims = new Map();   // station_id -> owner id
     let myId = null;
     let claimsCol = null;
@@ -179,13 +186,20 @@
     const rank = r => (r.action && !r.action.empty) ? 0 : (r.action ? 1 : 2);
     const sortRows = () => rowsCache.sort((a, b) =>
       (!!b.pinned - !!a.pinned) ||
+      ((a.pinned && b.pinned) ? (a.order - b.order) : 0) ||
       (claims.has(b.id) - claims.has(a.id)) ||
       (rank(a) - rank(b)) ||
       a.name.localeCompare(b.name, 'de'));
 
+    const searchEl = document.getElementById('search');
+    const fold = v => String(v).toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+
     function render() {
       sortRows();
-      list.innerHTML = rowsCache.map(r => {
+      const q = fold(searchEl.value);
+      const shown = rowsCache.filter(r => r.pinned || !q || fold(r.name).includes(q) || fold(r.code || '').includes(q));
+      if (!shown.length) { list.innerHTML = '<li class="msg" style="display:block;border:0;background:none">No station found</li>'; return; }
+      list.innerHTML = shown.map(r => {
         const c = claims.get(r.id);
         const owner = !!c;
         const mine = owner && c.mine;
@@ -198,8 +212,8 @@
         }
         return `
           <li class="${cls}" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" style="cursor:pointer">
-            <span class="name">${escapeHtml(r.name)}</span>
-            ${r.pinned ? '<span class="count">🚆 🔋</span>' : `<span class="count">${Number.isFinite(r.bikes) ? r.bikes : '—'}<small>bikes</small></span>`}
+            <span class="name">${escapeHtml(r.name)}${r.code ? `<span class="code">#${escapeHtml(r.code)}</span>` : ''}</span>
+            ${r.pinned ? `<span class="count">${r.icon}</span>` : `<span class="count">${Number.isFinite(r.bikes) ? r.bikes : '—'}<small>bikes</small></span>`}
             ${r.action ? `<span class="action">${r.action.text}</span>` : ''}
             ${claimHtml}
           </li>`;
@@ -296,9 +310,9 @@
           .filter(s => !s.is_virtual_station)
           .map(s => {
             const bikes = statusById.get(s.station_id);
-            return { id: String(s.station_id), name: displayName(s.name), bikes, action: getAction(s.name, bikes, hour) };
+            return { id: String(s.station_id), code: String(s.short_name || s.station_id), name: displayName(s.name), bikes, action: getAction(s.name, bikes, hour) };
           });
-        rowsCache.unshift(REMISE);
+        rowsCache.unshift(...PINNED);
 
         render();
 
@@ -310,6 +324,8 @@
         meta.textContent = 'Failed to load live data.';
       }
     }
+
+    searchEl.addEventListener('input', render);
 
     const btn = document.getElementById('refresh');
     btn.addEventListener('click', async () => {
