@@ -78,6 +78,15 @@
     .settings .ico.off { opacity: .55; }
     .settings .ico.off::after { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; border-top: 2px solid var(--remove); transform: rotate(-45deg); pointer-events: none; }
     .settings .sep { margin: 0 6px; }
+    .pins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .pin { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; text-align: center; cursor: pointer;
+      background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; min-width: 0; }
+    .pin.claimed { border-color: var(--add); }
+    .pin .pname { font-weight: 600; font-size: .82rem; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }
+    .pin .picon { font-size: 1.3rem; line-height: 1; }
+    .pin .claim { grid-column: auto; flex-direction: column; gap: 6px; margin-top: 0; font-size: .75rem; width: 100%; }
+    .pin.claimed .who { color: var(--text); font-weight: 600; }
+    .pin .cbtn { padding: 5px 10px; font-size: .8rem; }
     #search { display: block; width: 100%; margin: 0 0 12px; padding: 8px 12px; font: inherit; font-size: .95rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
     .code { font-weight: 500; font-size: .8rem; color: var(--muted); margin-left: 6px; white-space: nowrap; }
     .msg { text-align: center; color: var(--muted); padding: 24px 0; }
@@ -90,6 +99,7 @@
       <div id="meta">Loading live data…</div>
       <button id="refresh" type="button">Refresh</button>
     </div>
+    <div class="pins" id="pins"></div>
     <input id="search" type="search" placeholder="Search station…" autocomplete="off" aria-label="Search station">
     <ul id="stations" aria-live="polite"></ul>
     <div class="settings" id="settings"></div>
@@ -192,14 +202,14 @@
       a.name.localeCompare(b.name, 'de'));
 
     const searchEl = document.getElementById('search');
+    const pinsEl = document.getElementById('pins');
     const fold = v => String(v).toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 
     function render() {
       sortRows();
       const q = fold(searchEl.value);
-      const shown = rowsCache.filter(r => r.pinned || !q || fold(r.name).includes(q) || fold(r.code || '').includes(q));
-      if (!shown.length) { list.innerHTML = '<li class="msg" style="display:block;border:0;background:none">No station found</li>'; return; }
-      list.innerHTML = shown.map(r => {
+      const shown = rowsCache.filter(r => !r.pinned && (!q || fold(r.name).includes(q) || fold(r.code || '').includes(q)));
+      const cardHtml = r => {
         const c = claims.get(r.id);
         const owner = !!c;
         const mine = owner && c.mine;
@@ -210,6 +220,12 @@
             ? `<div class="claim"><span class="who">${mine ? '✋ Claimed by you' : '🔒 Claimed by ' + escapeHtml(c.name || 'Someone')}</span>${(mine || isAdmin()) ? `<button class="cbtn" data-act="release" ${pending.has(r.id) ? 'disabled' : ''} data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}">${pending.has(r.id) ? '⏳' : 'Release'}</button>` : ''}</div>`
             : `<div class="claim"><span class="who">Not claimed</span><button class="cbtn" data-act="claim" ${pending.has(r.id) ? 'disabled' : ''} data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}">${pending.has(r.id) ? '⏳' : 'Claim'}</button></div>`;
         }
+        if (r.pinned) return `
+          <div class="pin ${cls}" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}">
+            <span class="picon">${r.icon}</span>
+            <span class="pname">${escapeHtml(r.name)}</span>
+            ${claimHtml}
+          </div>`;
         return `
           <li class="${cls}" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" style="cursor:pointer">
             <span class="name">${escapeHtml(r.name)}${r.code ? `<span class="code">#${escapeHtml(r.code)}</span>` : ''}</span>
@@ -217,7 +233,10 @@
             ${r.action ? `<span class="action">${r.action.text}</span>` : ''}
             ${claimHtml}
           </li>`;
-      }).join('');
+      };
+      pinsEl.innerHTML = rowsCache.filter(r => r.pinned).map(cardHtml).join('');
+      list.innerHTML = shown.length ? shown.map(cardHtml).join('')
+        : (q ? '<li class="msg" style="display:block;border:0;background:none">No station found</li>' : '');
     }
 
     function ask(text) {
@@ -233,8 +252,8 @@
       });
     }
 
-    list.addEventListener('click', async e => {
-      const li = e.target.closest('li[data-id]');
+    const onCardClick = async e => {
+      const li = e.target.closest('li[data-id], .pin[data-id]');
       if (!li || !claimsCol || !myId) return;
       const { id, name } = li.dataset;
       const c = claims.get(id);
@@ -253,7 +272,9 @@
         pending.delete(id);
         render();
       }
-    });
+    };
+    list.addEventListener('click', onCardClick);
+    pinsEl.addEventListener('click', onCardClick);
 
     const clientId = (() => {
       try {
