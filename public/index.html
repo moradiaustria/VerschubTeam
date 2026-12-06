@@ -197,6 +197,7 @@
     const sortRows = () => rowsCache.sort((a, b) =>
       (!!b.pinned - !!a.pinned) ||
       ((a.pinned && b.pinned) ? (a.order - b.order) : 0) ||
+      (!!b.top - !!a.top) ||
       (claims.has(b.id) - claims.has(a.id)) ||
       (rank(a) - rank(b)) ||
       a.name.localeCompare(b.name, 'de'));
@@ -208,7 +209,7 @@
     function render() {
       sortRows();
       const q = fold(searchEl.value);
-      const shown = rowsCache.filter(r => !r.pinned && (!q || fold(r.name).includes(q) || fold(r.code || '').includes(q)));
+      const shown = rowsCache.filter(r => !r.pinned && (r.top || !q || fold(r.name).includes(q) || fold(r.code || '').includes(q)));
       const cardHtml = r => {
         const c = claims.get(r.id);
         const owner = !!c;
@@ -231,6 +232,7 @@
             <span class="name">${escapeHtml(r.name)}${r.code ? `<span class="code">#${escapeHtml(r.code)}</span>` : ''}</span>
             ${r.pinned ? `<span class="count">${r.icon}</span>` : `<span class="count">${Number.isFinite(r.bikes) ? r.bikes : '—'}<small>bikes</small></span>`}
             ${r.action ? `<span class="action">${r.action.text}</span>` : ''}
+            ${(r.top && !Number.isFinite(r.bikes)) ? `<span style="grid-column:1/-1;font-size:.8rem;color:var(--remove)">${r.notFound ? 'Not found in live feed' : 'No bike count in live feed'}</span>` : ''}
             ${claimHtml}
           </li>`;
       };
@@ -327,12 +329,18 @@
         const statusById = new Map(status.data.stations.map(s => [s.station_id, s.num_bikes_available]));
         const hour = hourNow();
 
+        const isReady = s => fold(s.name).includes('bereit zur auslieferung');
+        const readyRaw = info.data.stations.find(isReady);
+        const readyBikes = readyRaw ? statusById.get(readyRaw.station_id) : NaN;
+        const READY = { id: readyRaw ? String(readyRaw.station_id) : 'ready', name: 'Bereit zur Auslieferung', bikes: Number.isFinite(readyBikes) ? readyBikes : NaN, action: null, top: true, notFound: !readyRaw };
+
         rowsCache = info.data.stations
-          .filter(s => !s.is_virtual_station)
+          .filter(s => !s.is_virtual_station && !isReady(s))
           .map(s => {
             const bikes = statusById.get(s.station_id);
             return { id: String(s.station_id), code: String(s.short_name || s.station_id), name: displayName(s.name), bikes, action: getAction(s.name, bikes, hour) };
           });
+        rowsCache.push(READY);
         rowsCache.unshift(...PINNED);
 
         render();
