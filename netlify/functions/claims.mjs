@@ -42,7 +42,7 @@ async function handle(req, context) {
     const out = {};
     await Promise.all(blobs.map(async (b) => {
       const c = await readClaim(store, b.key);
-      if (c) out[b.key] = { mine: c.client === client, name: c.name || "Someone", until: c.at + TTL_MS };
+      if (c) out[b.key] = { mine: c.client === client, name: c.name || "Jemand", until: c.at + TTL_MS };
     }));
     return json(out);
   }
@@ -63,10 +63,10 @@ async function handle(req, context) {
     if (d.action === "claim") {
       const cur = await readClaim(store, id);
       if (cur) return cur.client === client ? json({}) : json({}, 409);
-      const name = String(d.name || "").trim().slice(0, 30) || "Someone";
+      const name = String(d.name || "").trim().slice(0, 30) || "Jemand";
       await store.set(id, JSON.stringify({ client, name, at: Date.now() }));
-      const stationName = String(d.stationName || "a station").trim().slice(0, 60);
-      const p = notifyAll(client, { title: "Station claimed", body: `${name} claimed ${stationName}`, tag: "claim-" + id }).catch(() => {});
+      const stationName = String(d.stationName || "eine Station").trim().slice(0, 60);
+      const p = notifyAll(client, { title: "Station übernommen", body: `${name} hat ${stationName} übernommen`, tag: "claim-" + id }).catch(() => {});
       if (context && typeof context.waitUntil === "function") context.waitUntil(p); else await p;
       return json({});
     }

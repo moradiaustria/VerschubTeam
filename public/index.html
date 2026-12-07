@@ -194,12 +194,24 @@
 
     // 0 = rule-based action, 1 = empty only (no rule), 2 = others
     const rank = r => (r.action && !r.action.empty) ? 0 : (r.action ? 1 : 2);
-    const sortRows = () => rowsCache.sort((a, b) =>
-      (!!b.pinned - !!a.pinned) ||
-      ((a.pinned && b.pinned) ? (a.order - b.order) : 0) ||
-      (claims.has(b.id) - claims.has(a.id)) ||
-      (rank(a) - rank(b)) ||
-      a.name.localeCompare(b.name, 'de'));
+    // Wochenende (Wien): Hauptbahnhof, Messe Bahnhof, Westbahnhof zuerst, danach nach Anzahl Räder (absteigend)
+    const isWeekend = () => /^(Sat|Sun)/.test(new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'Europe/Vienna' }).format(new Date()));
+    const WE_TOP = ['hauptbahnhof', 'messebahnhof', 'westbahnhof'];
+    const weTop = r => WE_TOP.indexOf(String(r.name).toLowerCase().replace(/\s+/g, ''));
+    const sortRows = () => {
+      const we = isWeekend();
+      rowsCache.sort((a, b) =>
+        (!!b.pinned - !!a.pinned) ||
+        ((a.pinned && b.pinned) ? (a.order - b.order) : 0) ||
+        (we ? (
+          ((weTop(a) < 0 ? 9 : weTop(a)) - (weTop(b) < 0 ? 9 : weTop(b))) ||
+          ((Number.isFinite(b.bikes) ? b.bikes : -1) - (Number.isFinite(a.bikes) ? a.bikes : -1))
+        ) : (
+          (claims.has(b.id) - claims.has(a.id)) ||
+          (rank(a) - rank(b))
+        )) ||
+        a.name.localeCompare(b.name, 'de'));
+    };
 
     const searchEl = document.getElementById('search');
     const pinsEl = document.getElementById('pins');
