@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="de" dir="ltr">
 <head>
   <script>if(!location.pathname.endsWith("/")&&!location.pathname.endsWith(".html"))location.replace(location.pathname+"/"+location.search+location.hash);</script>
   <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +11,7 @@
      like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=3eb5b472-b908-4d2b-953f-bd27a5c4e968
      Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Stadtrad Innsbruck Stations</title>
+  <title>Stadtrad Innsbruck Stationen</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -94,13 +94,13 @@
 </head>
 <body>
   <main>
-    <h1>Stadtrad Innsbruck Stations</h1>
+    <h1>Stadtrad Innsbruck Stationen</h1>
     <div class="bar">
-      <div id="meta">Loading live data…</div>
-      <button id="refresh" type="button">Refresh</button>
+      <div id="meta">Live-Daten werden geladen…</div>
+      <button id="refresh" type="button">Aktualisieren</button>
     </div>
     <div class="pins" id="pins"></div>
-    <input id="search" type="search" placeholder="Search station…" autocomplete="off" aria-label="Search station">
+    <input id="search" type="search" placeholder="Station suchen…" autocomplete="off" aria-label="Station suchen">
     <ul id="stations" aria-live="polite"></ul>
     <div class="settings" id="settings"></div>
   </main>
@@ -108,8 +108,8 @@
   <dialog id="dlg">
     <p id="dlgText"></p>
     <div class="row">
-      <button class="cbtn" id="dlgNo" type="button">No</button>
-      <button class="cbtn" id="dlgYes" type="button">Yes</button>
+      <button class="cbtn" id="dlgNo" type="button">Nein</button>
+      <button class="cbtn" id="dlgYes" type="button">Ja</button>
     </div>
   </dialog>
 
@@ -166,13 +166,13 @@
         if (r.before !== undefined && !(hour < r.before)) continue;
         if (r.from !== undefined && !(hour >= r.from)) continue;
         if (r.add !== undefined && bikes < r.add) {
-          return { type: 'add', text: `Add (until ${r.add} or more)` };
+          return { type: 'add', text: `Räder bringen (bis mind. ${r.add})` };
         }
         if (r.remove !== undefined && bikes > r.remove) {
-          return { type: 'remove', text: `Remove (until ${r.remove} or fewer)` };
+          return { type: 'remove', text: `Räder abholen (bis max. ${r.remove})` };
         }
       }
-      if (bikes === 0) return { type: 'add', text: 'Empty – add bikes', empty: true };
+      if (bikes === 0) return { type: 'add', text: 'Leer – Räder bringen', empty: true };
       return null;
     }
 
@@ -182,7 +182,7 @@
 
     // Manual station: always on top, no bike count, no rules, can be claimed/released
     const PINNED = [
-      { id: 'remise',   name: 'Remise',                    icon: '🚆 🔋', order: 0, bikes: NaN, action: null, pinned: true },
+      { id: 'raeder',   name: 'Räder reparieren',          icon: '🔧',    order: 0, bikes: NaN, action: null, pinned: true },
       { id: 'akkus',    name: 'Akkus sammeln',             icon: '🔋',    order: 1, bikes: NaN, action: null, pinned: true },
       { id: 'einzelne', name: 'Einzelne Räder einsammeln', icon: '🚲',    order: 2, bikes: NaN, action: null, pinned: true }
     ];
@@ -217,8 +217,8 @@
         let claimHtml = '';
         if (claimsCol) {
           claimHtml = owner
-            ? `<div class="claim"><span class="who">${mine ? '✋ Claimed by you' : '🔒 Claimed by ' + escapeHtml(c.name || 'Someone')}</span>${(mine || isAdmin()) ? `<button class="cbtn" data-act="release" ${pending.has(r.id) ? 'disabled' : ''} data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}">${pending.has(r.id) ? '⏳' : 'Release'}</button>` : ''}</div>`
-            : `<div class="claim"><span class="who">Not claimed</span><button class="cbtn" data-act="claim" ${pending.has(r.id) ? 'disabled' : ''} data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}">${pending.has(r.id) ? '⏳' : 'Claim'}</button></div>`;
+            ? `<div class="claim"><span class="who">${mine ? '✋ Von dir übernommen' : '🔒 Übernommen von ' + escapeHtml(c.name || 'Jemand')}</span>${(mine || isAdmin()) ? `<button class="cbtn" data-act="release" ${pending.has(r.id) ? 'disabled' : ''} data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}">${pending.has(r.id) ? '⏳' : 'Freigeben'}</button>` : ''}</div>`
+            : `<div class="claim"><span class="who">Frei</span><button class="cbtn" data-act="claim" ${pending.has(r.id) ? 'disabled' : ''} data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}">${pending.has(r.id) ? '⏳' : 'Übernehmen'}</button></div>`;
         }
         if (r.pinned) return `
           <div class="pin ${cls}" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}">
@@ -229,14 +229,14 @@
         return `
           <li class="${cls}" data-id="${escapeHtml(r.id)}" data-name="${escapeHtml(r.name)}" style="cursor:pointer">
             <span class="name">${escapeHtml(r.name)}${r.code ? `<span class="code">#${escapeHtml(r.code)}</span>` : ''}</span>
-            ${r.pinned ? `<span class="count">${r.icon}</span>` : `<span class="count">${Number.isFinite(r.bikes) ? r.bikes : '—'}<small>bikes</small></span>`}
+            ${r.pinned ? `<span class="count">${r.icon}</span>` : `<span class="count">${Number.isFinite(r.bikes) ? r.bikes : '—'}<small>Räder</small></span>`}
             ${r.action ? `<span class="action">${r.action.text}</span>` : ''}
             ${claimHtml}
           </li>`;
       };
       pinsEl.innerHTML = rowsCache.filter(r => r.pinned).map(cardHtml).join('');
       list.innerHTML = shown.length ? shown.map(cardHtml).join('')
-        : (q ? '<li class="msg" style="display:block;border:0;background:none">No station found</li>' : '');
+        : (q ? '<li class="msg" style="display:block;border:0;background:none">Keine Station gefunden</li>' : '');
     }
 
     function ask(text) {
@@ -267,7 +267,7 @@
         if (!r.ok && r.status !== 409) throw new Error('HTTP ' + r.status);
         await loadClaims();
       } catch (err) {
-        meta.textContent = 'Could not save (' + err.message + ')';
+        meta.textContent = 'Speichern fehlgeschlagen (' + err.message + ')';
       } finally {
         pending.delete(id);
         render();
@@ -295,7 +295,7 @@
     async function loadClaims() {
       const r = await api('GET');
       if (r.status === 401) {
-        const k = prompt('Access key:');
+        const k = prompt('Zugangsschlüssel:');
         if (k) { localStorage.setItem('accessKey', k); return loadClaims(); }
         return;
       }
@@ -309,8 +309,8 @@
       if (!clientId) return;
       myId = clientId;
       claimsCol = true;
-      if (location.protocol === 'file:') { meta.textContent = 'Open via the server (http://localhost:8080), not as a file.'; claimsCol = null; return; }
-      try { await loadClaims(); } catch { meta.textContent = 'Claims server not reachable.'; claimsCol = null; render(); return; }
+      if (location.protocol === 'file:') { meta.textContent = 'Bitte über den Server öffnen (http://localhost:8080), nicht als Datei.'; claimsCol = null; return; }
+      try { await loadClaims(); } catch { meta.textContent = 'Server nicht erreichbar.'; claimsCol = null; render(); return; }
       setInterval(() => { if (!document.hidden) loadClaims().catch(() => {}); }, 5000);
     }
 
@@ -339,10 +339,10 @@
 
         const rows = rowsCache;
         const todo = rows.filter(r => r.action).length;
-        const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' });
-        meta.textContent = `${todo} station${todo === 1 ? '' : 's'} need action · updated ${time}`;
+        const time = new Date().toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna' });
+        meta.textContent = `${todo} ${todo === 1 ? 'Station' : 'Stationen'} mit Handlungsbedarf · aktualisiert ${time}`;
       } catch {
-        meta.textContent = 'Failed to load live data.';
+        meta.textContent = 'Live-Daten konnten nicht geladen werden.';
       }
     }
 
@@ -351,10 +351,10 @@
     const btn = document.getElementById('refresh');
     btn.addEventListener('click', async () => {
       btn.disabled = true;
-      btn.textContent = 'Refreshing…';
+      btn.textContent = 'Aktualisiere…';
       await updateTable();
       btn.disabled = false;
-      btn.textContent = 'Refresh';
+      btn.textContent = 'Aktualisieren';
     });
 
     // ---- Settings line: name / notifications / admin ----
@@ -374,33 +374,33 @@
       body: body ? JSON.stringify(body) : undefined
     });
 
-    let notifState = 'not allowed';
+    let notifState = 'nicht erlaubt';
     async function refreshNotif() {
-      if (!pushOk) notifState = 'unsupported';
-      else if (Notification.permission === 'denied') notifState = 'blocked';
+      if (!pushOk) notifState = 'nicht unterstützt';
+      else if (Notification.permission === 'denied') notifState = 'blockiert';
       else {
         let sub = null;
         try { sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch {}
-        notifState = (sub && Notification.permission === 'granted') ? 'on' : 'not allowed';
+        notifState = (sub && Notification.permission === 'granted') ? 'an' : 'nicht erlaubt';
       }
       renderSettings();
     }
 
     function renderSettings() {
       const name = getName();
-      const notifOn = notifState === 'on';
+      const notifOn = notifState === 'an';
       const adm = isAdmin();
       settingsEl.innerHTML =
-        `Name: <a data-s="name">${escapeHtml(name || 'unknown')}</a>` +
-        `<span class="sep">·</span>Notifications <button type="button" class="ico${notifOn ? '' : ' off'}" data-s="notif" title="Notifications: ${notifState}" aria-label="Notifications: ${notifState}">🔔</button>` +
-        `<span class="sep">·</span>Admin <button type="button" class="ico${adm ? '' : ' off'}" data-s="admin" title="Admin: ${adm ? 'on' : 'off'}" aria-label="Admin: ${adm ? 'on' : 'off'}">🛡️</button>` +
-        (adm ? `<button type="button" class="ico" data-s="relall" title="Release all" aria-label="Release all">🔓</button>` : '');
+        `Name: <a data-s="name">${escapeHtml(name || 'unbekannt')}</a>` +
+        `<span class="sep">·</span>Benachrichtigungen <button type="button" class="ico${notifOn ? '' : ' off'}" data-s="notif" title="Benachrichtigungen: ${notifState}" aria-label="Benachrichtigungen: ${notifState}">🔔</button>` +
+        `<span class="sep">·</span>Admin <button type="button" class="ico${adm ? '' : ' off'}" data-s="admin" title="Admin: ${adm ? 'an' : 'aus'}" aria-label="Admin: ${adm ? 'an' : 'aus'}">🛡️</button>` +
+        (adm ? `<button type="button" class="ico" data-s="relall" title="Alle freigeben" aria-label="Alle freigeben">🔓</button>` : '');
       render();
     }
 
     async function toggleNotif() {
-      if (notifState === 'unsupported') { alert('On iPhone: add this page to the Home Screen and open it from there.'); return; }
-      if (notifState === 'blocked') { alert('Notifications are blocked in the browser settings.'); return; }
+      if (notifState === 'nicht unterstützt') { alert('Auf dem iPhone: Seite zum Home-Bildschirm hinzufügen und von dort öffnen.'); return; }
+      if (notifState === 'blockiert') { alert('Benachrichtigungen sind in den Browser-Einstellungen blockiert.'); return; }
       try {
         const reg = await navigator.serviceWorker.ready;
         const sub = await reg.pushManager.getSubscription();
@@ -409,7 +409,7 @@
           await sub.unsubscribe();
         } else {
           const perm = await Notification.requestPermission();
-          if (perm !== 'granted') throw new Error('permission denied');
+          if (perm !== 'granted') throw new Error('Berechtigung verweigert');
           const kr = await pushApi('GET');
           if (!kr.ok) throw new Error('HTTP ' + kr.status);
           const { publicKey } = await kr.json();
@@ -417,18 +417,18 @@
           const r = await pushApi('POST', { action: 'subscribe', subscription: ns.toJSON() });
           if (!r.ok) throw new Error('HTTP ' + r.status);
         }
-      } catch (err) { meta.textContent = 'Notifications: ' + err.message; }
+      } catch (err) { meta.textContent = 'Benachrichtigungen: ' + err.message; }
       refreshNotif();
     }
 
     async function toggleAdmin() {
       if (isAdmin()) { store.set('adminKey', ''); renderSettings(); return; }
-      const pw = prompt('Admin password:');
+      const pw = prompt('Admin-Passwort:');
       if (!pw) return;
       store.set('adminKey', pw);
       try {
         const r = await api('POST', { action: 'admin' });
-        if (!r.ok) throw new Error('wrong password');
+        if (!r.ok) throw new Error('falsches Passwort');
       } catch (err) { store.set('adminKey', ''); meta.textContent = 'Admin: ' + err.message; }
       renderSettings();
     }
@@ -438,17 +438,17 @@
       if (!a) return;
       const k = a.dataset.s;
       if (k === 'name') {
-        const v = prompt('Your name:', getName());
+        const v = prompt('Dein Name:', getName());
         if (v !== null) { store.set('userName', v.trim().slice(0, 30)); renderSettings(); }
       } else if (k === 'notif') toggleNotif();
       else if (k === 'admin') toggleAdmin();
       else if (k === 'relall') {
-        if (!confirm('Release ALL claims?')) return;
+        if (!confirm('ALLE Stationen freigeben?')) return;
         try {
           const r = await api('POST', { action: 'releaseAll' });
           if (!r.ok) throw new Error('HTTP ' + r.status);
           await loadClaims();
-        } catch (err) { meta.textContent = 'Could not release (' + err.message + ')'; }
+        } catch (err) { meta.textContent = 'Freigeben fehlgeschlagen (' + err.message + ')'; }
       }
     });
 
